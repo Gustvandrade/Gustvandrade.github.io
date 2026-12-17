@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Vendas e Estoque | Gustavo Andrade</title>
+<meta name="description" content="Demonstração interativa, com dados fictícios, do processo de vendas entre filiais (estoque, ATP, ordem, remessa, faturamento e NF-e) construída com OpenUI5, tema Fiori Horizon.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23050505'/><g fill='none' stroke='%23f5a300' stroke-width='2.4'><ellipse cx='16' cy='8.5' rx='9' ry='3.5'/><path d='M7 8.5v15c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5v-15'/><path d='M7 16c0 1.9 4 3.5 9 3.5s9-1.6 9-3.5'/></g></svg>">
+<style>
+  html,body{margin:0;height:100%}
+  body{background:#f5f6f7}
+  #root{height:100%;display:flex;flex-direction:column}
+  #shell{flex:0 0 auto}
+  #app{flex:1 1 auto;min-height:0;position:relative}
+  #boot{font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#556b82;padding:40px 20px;text-align:center}
+  .gaTiles{display:flex;flex-wrap:wrap;gap:1rem}
+  .gaSection{font-size:1.25rem;font-weight:700;color:#1d2d3e;margin:1.5rem 0 .75rem}
+  .gaNote{color:#556b82;font-size:.8125rem}
+  .gaFlow{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:1rem}
+  .gaFlow .sapMPanel{height:100%}
+  .gaForms{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:1rem}
+  .gaMono{font-family:ui-monospace,Consolas,monospace;font-size:.8125rem;color:#556b82;overflow-wrap:anywhere}
+  .gaFoot{color:#556b82;font-size:.75rem;padding:1.5rem 0 .5rem}
+  .sapMPage>.sapMPageHeader .sapMBarLeft,.sapMPage>.sapMPageHeader .sapMBarMiddle{padding-left:2rem}
+  @media (max-width:600px){ .gaForms{grid-template-columns:1fr} .sapMPage>.sapMPageHeader .sapMBarLeft,.sapMPage>.sapMPageHeader .sapMBarMiddle{padding-left:1rem} }
+</style>
+<script id="sap-ui-bootstrap"
+  src="https://sdk.openui5.org/1.120.30/resources/sap-ui-core.js"
+  data-sap-ui-theme="sap_horizon"
+  data-sap-ui-libs="sap.m,sap.f,sap.ui.layout"
+  data-sap-ui-compatVersion="edge"
+  data-sap-ui-async="true"
+  data-sap-ui-language="pt"></script>
+</head>
+<body class="sapUiBody">
+<div id="root"><div id="shell"></div><div id="app"><div id="boot">Carregando a demonstração…</div></div></div>
+<script>
+sap.ui.getCore().attachInit(function () {
+sap.ui.require([
+  "sap/f/ShellBar","sap/m/Avatar","sap/m/NavContainer","sap/m/Page","sap/m/GenericTile","sap/m/TileContent",
+  "sap/m/NumericContent","sap/m/MessageStrip","sap/m/Title","sap/m/Text","sap/m/Label","sap/m/Input",
+  "sap/m/Button","sap/m/Table","sap/m/Column","sap/m/ColumnListItem","sap/m/ObjectIdentifier","sap/m/ObjectNumber",
+  "sap/m/ObjectStatus","sap/m/ProgressIndicator","sap/m/SearchField","sap/m/Switch","sap/m/Toolbar","sap/m/OverflowToolbar",
+  "sap/m/ToolbarSpacer","sap/m/SelectDialog","sap/m/StandardListItem","sap/m/Select","sap/ui/core/Item","sap/m/DatePicker",
+  "sap/m/MessageBox","sap/m/MessageToast","sap/m/ObjectHeader","sap/m/ObjectAttribute","sap/m/Panel","sap/m/VBox",
+  "sap/m/HBox","sap/m/Link","sap/m/List","sap/m/IconTabBar","sap/m/IconTabFilter","sap/m/GroupHeaderListItem",
+  "sap/ui/layout/form/SimpleForm","sap/ui/model/json/JSONModel","sap/ui/model/Sorter","sap/ui/model/Filter",
+  "sap/ui/model/FilterOperator","sap/ui/core/HTML","sap/m/StepInput","sap/m/Dialog","sap/ui/core/Icon"
+], function (ShellBar, Avatar, NavContainer, Page, GenericTile, TileContent, NumericContent, MessageStrip,
+  Title, Text, Label, Input, Button, Table, Column, ColumnListItem, ObjectIdentifier, ObjectNumber, ObjectStatus,
+  ProgressIndicator, SearchField, Switch, Toolbar, OverflowToolbar, ToolbarSpacer, SelectDialog, StandardListItem, Select,
+  Item, DatePicker, MessageBox, MessageToast, ObjectHeader, ObjectAttribute, Panel, VBox, HBox, Link, List, IconTabBar,
+  IconTabFilter, GroupHeaderListItem, SimpleForm, JSONModel, Sorter, Filter, FilterOperator, HTML, StepInput, Dialog, Icon) {
+"use strict";
+
+var boot = document.getElementById("boot"); if (boot) { boot.remove(); }
+
+/* =====================================================================
+   Dados fictícios
+   ===================================================================== */
+var CENTROS = [
+  { c:"1000", cidade:"São Paulo", uf:"SP", lexp:"SP01" }, { c:"1100", cidade:"Florianópolis", uf:"SC", lexp:"SC01" },
+  { c:"1200", cidade:"Curitiba", uf:"PR", lexp:"PR01" }, { c:"1300", cidade:"Salvador", uf:"BA", lexp:"BA01" },
+  { c:"1400", cidade:"Recife", uf:"PE", lexp:"PE01" }, { c:"1500", cidade:"Porto Alegre", uf:"RS", lexp:"RS01" },
+  { c:"1600", cidade:"Fortaleza", uf:"CE", lexp:"CE01" }, { c:"1700", cidade:"Belo Horizonte", uf:"MG", lexp:"MG01" },
+  { c:"1800", cidade:"Brasília", uf:"DF", lexp:"DF01" }
+];
+var MATERIAIS = [
+  { m:"100245", d:"Kit de fixação modelo A", preco:1890.00, ncm:"9021.10.10" },
+  { m:"100310", d:"Parafuso de titânio 3,5 mm", preco:142.50, ncm:"9021.10.10" },
+  { m:"200118", d:"Chave de torque manual", preco:612.00, ncm:"8204.20.00" }
+];
+/* [livre dep. 0001, livre dep. 0002, controle de qualidade, bloqueado, reservas, ordens de venda abertas] */
+var ESTOQUE = {
+  "100245": { "1000":[0,0,0,0,2,0], "1100":[9,3,0,0,0,2], "1200":[3,0,0,0,0,1], "1300":[0,0,0,0,0,0], "1400":[0,0,0,1,0,0],
+              "1500":[0,0,0,0,0,0], "1600":[0,0,0,0,0,0], "1700":[1,0,0,0,0,0], "1800":[0,0,0,0,0,0] },
+  "100310": { "1000":[220,40,0,0,30,25], "1100":[85,0,10,0,5,8], "1200":[120,0,0,0,12,6], "1300":[12,0,0,0,10,0], "1400":[40,0,0,0,0,4],
+              "1500":[60,0,0,0,8,0], "1600":[18,0,0,0,0,3], "1700":[75,0,0,0,0,10], "1800":[33,0,0,0,0,0] },
+  "200118": { "1000":[6,0,0,0,1,1], "1100":[2,0,0,0,0,0], "1200":[4,0,0,0,0,2], "1300":[1,0,0,0,0,0], "1400":[0,0,0,0,0,0],
+              "1500":[2,0,0,0,0,0], "1600":[0,0,0,0,0,0], "1700":[3,0,0,0,0,1], "1800":[1,0,0,0,0,0] }
+};
+function centro(c){ return CENTROS.find(function(k){ return k.c === c; }); }
+function nomeCentro(c){ var x = centro(c); return x ? x.c + " · " + x.cidade : c; }
+function mat(m){ return MATERIAIS.find(function(x){ return x.m === m; }); }
+function livre(m, c){ var e = ESTOQUE[m] && ESTOQUE[m][c]; return e ? e[0] + e[1] : 0; }
+function compromet(m, c){ var e = ESTOQUE[m] && ESTOQUE[m][c]; return e ? e[4] + e[5] : 0; }
+function atp(m, c){ return Math.max(0, livre(m, c) - compromet(m, c)); }
+function brl(v){ return v.toLocaleString("pt-BR", { minimumFractionDigits:2, maximumFractionDigits:2 }); }
+function hoje(){ return new Date().toLocaleDateString("pt-BR"); }
+
+var model = new JSONModel({
+  materiais: MATERIAIS, centros: CENTROS,
+  mmbe: { material:"100245", materialTxt:"Kit de fixação modelo A", centro:"1300", linhas:[] },
+  painel: { material:"100245", qtd:2, soComEstoque:false, linhas:[], hora:"", titulo:"Estoque por filial" },
+  ov: { emissor:"400871", emissorTxt:"Clínica Exemplo Ltda", recebedor:"Clínica Exemplo Ltda · Salvador/BA",
+        pedidoCliente:"PC-2026-0457", material:"100245", materialTxt:"Kit de fixação modelo A", qtd:2, centro:"1300",
+        data:"", numero:"", valor:"0,00", valorCab:"", preco:"", centroTxt:"", confirmada:0, aceitaPendente:false },
+  atp: { linhas:[], outros:[] },
+  doc: { fluxo:[], etapa:0, fiscal:[], chave:"", nfe:"" }
+});
+model.setSizeLimit(500);
+var d0 = new Date(); d0.setDate(d0.getDate() + 3);
+model.setProperty("/ov/data", d0.toISOString().slice(0, 10));
+function dataDesejada(){ var p = model.getProperty("/ov/data").split("-"); return p[2] + "." + p[1] + "." + p[0]; }
+
+/* =====================================================================
+   Shell e navegação
+   ===================================================================== */
+var homeIcon = "data:image/svg+xml;utf8," + encodeURIComponent("<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 32'><rect width='64' height='32' rx='6' fill='#1d2d3e'/><text x='32' y='22' font-family='Arial' font-size='16' font-weight='700' fill='#f5a300' text-anchor='middle'>GA</text></svg>");
+var nav = new NavContainer({ height:"100%" });
+var historico = [];
+var pLaunch, pMMBE, pPainel, pOV, pExib, pBast;
+var shell = new ShellBar({
+  title:"Vendas e Estoque", secondTitle:"Demonstração · dados fictícios", homeIcon:homeIcon,
+  showNavButton:false, showNotifications:true, notificationsNumber:"1",
+  profile: new Avatar({ initials:"GA" }),
+  homeIconPressed: function(){ irPara(pLaunch); },
+  navButtonPressed: function(){ voltar(); },
+  notificationsPressed: function(){ MessageToast.show("Demonstração com dados fictícios."); }
+});
+function irPara(p){
+  var atual = nav.getCurrentPage();
+  if (atual === p) { return; }
+  if (p === pLaunch) { historico = []; } else { historico.push(atual); }
+  nav.to(p);
+  shell.setShowNavButton(p !== pLaunch);
+}
+function voltar(){ var p = historico.pop() || pLaunch; nav.to(p, "slide"); shell.setShowNavButton(p !== pLaunch); }
+function aviso(texto){ return new MessageStrip({ text:texto, type:"Information", showIcon:true }).addStyleClass("sapUiSmallMarginBottom"); }
+function dica(texto){ return new MessageStrip({ text:texto, type:"Success", showIcon:true, customIcon:"sap-icon://hint" }).addStyleClass("sapUiSmallMarginBottom"); }
+
+/* =====================================================================
+   Página inicial
+   ===================================================================== */
+function tile(h, s, icon, val, foot, onPress){
+  return new GenericTile({ header:h, subheader:s, press:onPress, frameType:"OneByOne",
+    tileContent:[ new TileContent({ footer:foot,
+      content: new NumericContent({ value:val, icon:icon, withMargin:false, valueColor:"Neutral" }) }) ] });
+}
+pLaunch = new Page({ title:"Página inicial", showHeader:false, content:[
+  new VBox({ items:[
+    aviso("Demonstração interativa construída com OpenUI5 (biblioteca open source da SAP), tema Fiori Horizon. Não é um sistema SAP e todos os dados são fictícios."),
+    dica("Roteiro: um cliente de Salvador quer 2 unidades do material 100245, que está em falta na filial. Comece em \"Exibir estoque\", use o \"Painel de estoque por filial\" e crie a ordem. Depois siga o fluxo até a NF-e."),
+    new HTML({ content:"<div class='gaSection'>Estoque</div>" }),
+    new HBox({ wrap:"Wrap", renderType:"Bare", items:[
+      tile("Exibir estoque", "MMBE · por centro e depósito", "sap-icon://product", "3", "Materiais", function(){ irPara(pMMBE); executarMMBE(); }),
+      tile("Painel de estoque por filial", "App Python + Flask", "sap-icon://map-2", "9", "Filiais", function(){ irPara(pPainel); executarPainel(); })
+    ]}).addStyleClass("gaTiles"),
+    new HTML({ content:"<div class='gaSection'>Vendas e faturamento</div>" }),
+    new HBox({ wrap:"Wrap", renderType:"Bare", items:[
+      tile("Criar ordem de venda", "VA01 · ordem normal", "sap-icon://sales-order", "1", "Rascunho", function(){ irPara(pOV); }),
+      tile("Fluxo de documentos", "VA03 · remessa, fatura, NF-e", "sap-icon://process", "{= ${/doc/fluxo}.length }", "Documentos",
+        function(){ if (!model.getProperty("/ov/numero")) { MessageToast.show("Crie uma ordem de venda primeiro"); irPara(pOV); } else { irPara(pExib); } }),
+      tile("Como funciona", "Arquitetura dos dados", "sap-icon://database", "4", "Etapas", function(){ irPara(pBast); })
+    ]}).addStyleClass("gaTiles"),
+    new HTML({ content:"<div class='gaFoot'>SAP, SAP Fiori e OpenUI5 são marcas da SAP SE. Este site é um portfólio pessoal e não tem relação com a SAP. <a href='index.html#casos'>← Voltar ao portfólio</a></div>" })
+  ]})
+]}).addStyleClass("sapUiResponsiveContentPadding");
+
+/* =====================================================================
+   Ajudas de pesquisa (F4)
+   ===================================================================== */
+function vhMaterial(caminho, depois){
+  var dlg = new SelectDialog({ title:"Material", items:{ path:"/materiais", template:new StandardListItem({ wrapping:true, title:"{m}", description:"{d} · NCM {ncm}" }) },
+    search:function(e){ var v = e.getParameter("value");
+      e.getSource().getBinding("items").filter(v ? new Filter({ filters:[ new Filter("m", FilterOperator.Contains, v), new Filter("d", FilterOperator.Contains, v) ], and:false }) : []); },
+    confirm:function(e){ var it = e.getParameter("selectedItem"); if (it) { model.setProperty(caminho, it.getTitle()); if (depois) { depois(); } } dlg.destroy(); },
+    cancel:function(){ dlg.destroy(); } });
+  dlg.setModel(model); dlg.open();
+}
+function vhCentro(caminho, depois){
+  var dlg = new SelectDialog({ title:"Centro", items:{ path:"/centros", template:new StandardListItem({ wrapping:true, title:"{c}", description:"{cidade} / {uf} · local de expedição {lexp}" }) },
+    confirm:function(e){ var it = e.getParameter("selectedItem"); if (it) { model.setProperty(caminho, it.getTitle()); if (depois) { depois(); } } dlg.destroy(); },
+    cancel:function(){ dlg.destroy(); } });
+  dlg.setModel(model); dlg.open();
+}
+
+/* =====================================================================
+   Exibir estoque (MMBE)
+   ===================================================================== */
+var mmbeTable = new Table({
+  noDataText:"Informe o material e clique em Executar",
+  headerToolbar: new Toolbar({ content:[ new Title({ text:"Lista de estoques", level:"H2" }), new ToolbarSpacer(), new Text({ text:"Unidade: UN" }).addStyleClass("gaNote") ]}),
+  columns:[
+    new Column({ header:new Label({ text:"Depósito" }) }),
+    new Column({ header:new Label({ text:"Utilização livre" }), hAlign:"End" }),
+    new Column({ header:new Label({ text:"Controle de qualidade" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true }),
+    new Column({ header:new Label({ text:"Bloqueado" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true }),
+    new Column({ header:new Label({ text:"Reservas" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true }),
+    new Column({ header:new Label({ text:"Ordens de venda" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true })
+  ],
+  items:{ path:"/mmbe/linhas", sorter:new Sorter("grupo", false, true),
+    groupHeaderFactory:function(g){ return new GroupHeaderListItem({ title:g.key }); },
+    template:new ColumnListItem({ cells:[
+      new ObjectIdentifier({ title:"{dep}", text:"{depTxt}" }),
+      new ObjectNumber({ number:"{livre}", state:"{= ${livre} > 0 ? 'Success' : 'Error' }" }),
+      new ObjectNumber({ number:"{qual}" }), new ObjectNumber({ number:"{bloq}" }),
+      new ObjectNumber({ number:"{res}" }), new ObjectNumber({ number:"{ov}" })
+    ]})
+  }
+});
+var mmbeMsg = new MessageStrip({ type:"Error", showIcon:true, visible:false }).addStyleClass("sapUiSmallMarginBottom");
+var mmbeNext = new MessageStrip({ type:"Information", showIcon:true, visible:false,
+  text:"Antes do painel, sem estoque no próprio centro, o consultor ligava para as outras filiais, uma por uma.",
+  link: new Link({ text:"Abrir o Painel de estoque por filial", press:function(){
+    model.setProperty("/painel/material", model.getProperty("/mmbe/material")); irPara(pPainel); executarPainel(); } })
+}).addStyleClass("sapUiSmallMarginBottom");
+function executarMMBE(){
+  var m = (model.getProperty("/mmbe/material") || "").trim(), c = (model.getProperty("/mmbe/centro") || "").trim();
+  var mm = mat(m);
+  model.setProperty("/mmbe/materialTxt", mm ? mm.d : "");
+  if (!mm) { MessageBox.error("O material " + m + " não existe nesta demonstração. Use a ajuda de pesquisa."); return; }
+  var lista = c ? CENTROS.filter(function(x){ return x.c === c; }) : CENTROS;
+  if (!lista.length) { MessageBox.error("O centro " + c + " não existe."); return; }
+  var linhas = [];
+  lista.forEach(function(x){
+    var e = ESTOQUE[m][x.c], g = "Centro " + nomeCentro(x.c) + " / " + x.uf;
+    linhas.push({ grupo:g, dep:"0001", depTxt:"Principal", livre:e[0], qual:e[2], bloq:e[3], res:e[4], ov:e[5] });
+    linhas.push({ grupo:g, dep:"0002", depTxt:"Expedição", livre:e[1], qual:0, bloq:0, res:0, ov:0 });
+  });
+  model.setProperty("/mmbe/linhas", linhas);
+  var tot = lista.reduce(function(s, x){ return s + livre(m, x.c); }, 0);
+  var faltou = !!c && tot < 2;
+  mmbeMsg.setVisible(faltou);
+  mmbeMsg.setText(faltou ? "Estoque insuficiente: o centro " + nomeCentro(c) + " tem " + tot + " UN em utilização livre do material " + m + " (pedido do cliente: 2 UN)." : "");
+  mmbeNext.setVisible(faltou && m === "100245");
+}
+pMMBE = new Page({ title:"Exibir lista de estoques (MMBE)", content:[ new VBox({ items:[
+  new SimpleForm({ editable:true, layout:"ResponsiveGridLayout", labelSpanXL:3, labelSpanL:3, labelSpanM:3, emptySpanXL:4, emptySpanL:4, emptySpanM:2,
+    columnsXL:1, columnsL:1, columnsM:1, title:"Seleção", content:[
+      new Label({ text:"Material", required:true }),
+      new Input({ value:"{/mmbe/material}", showValueHelp:true, description:"{/mmbe/materialTxt}", fieldWidth:"40%",
+        valueHelpRequest:function(){ vhMaterial("/mmbe/material", executarMMBE); }, submit:executarMMBE }),
+      new Label({ text:"Centro" }),
+      new Input({ value:"{/mmbe/centro}", placeholder:"vazio = todos os centros", showValueHelp:true,
+        valueHelpRequest:function(){ vhCentro("/mmbe/centro", executarMMBE); }, submit:executarMMBE }),
+      new Label({ text:"" }),
+      new HBox({ items:[ new Button({ text:"Executar", type:"Emphasized", press:executarMMBE }) ] })
+    ]}),
+  mmbeMsg, mmbeNext, mmbeTable
+]}) ]}).addStyleClass("sapUiResponsiveContentPadding");
+
+/* =====================================================================
+   Painel de estoque por filial (app Flask)
+   ===================================================================== */
+var painelTable = new Table({
+  headerToolbar: new OverflowToolbar({ content:[
+    new Title({ text:"{/painel/titulo}", level:"H2" }), new ToolbarSpacer(),
+    new Label({ text:"Somente com disponibilidade" }), new Switch({ state:"{/painel/soComEstoque}", change:function(){ executarPainel(); } })
+  ]}),
+  columns:[
+    new Column({ header:new Label({ text:"Filial" }) }),
+    new Column({ header:new Label({ text:"Utilização livre" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true }),
+    new Column({ header:new Label({ text:"Comprometido" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true }),
+    new Column({ header:new Label({ text:"Disponível" }), hAlign:"End" }),
+    new Column({ header:new Label({ text:"Disponibilidade" }), minScreenWidth:"Desktop", demandPopin:true, popinDisplay:"WithoutHeader" }),
+    new Column({ header:new Label({ text:"Situação" }) }),
+    new Column({ header:new Label({ text:"Ação" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true, popinDisplay:"WithoutHeader" })
+  ],
+  items:{ path:"/painel/linhas", template:new ColumnListItem({ highlight:"{= ${melhor} ? 'Success' : 'None' }", cells:[
+    new ObjectIdentifier({ title:"{cidade} / {uf}", text:"{sub}" }),
+    new ObjectNumber({ number:"{livre}", unit:"UN" }),
+    new ObjectNumber({ number:"{comp}", unit:"UN" }),
+    new ObjectNumber({ number:"{disp}", unit:"UN", emphasized:true, state:"{= ${disp} >= ${/painel/qtd} ? 'Success' : ${disp} > 0 ? 'Warning' : 'Error' }" }),
+    new ProgressIndicator({ percentValue:"{pct}", showValue:false, width:"9rem",
+      state:"{= ${disp} >= ${/painel/qtd} ? 'Success' : ${disp} > 0 ? 'Warning' : 'None' }" }),
+    new ObjectStatus({ text:"{sit}", state:"{st}", inverted:true }),
+    new Button({ text:"Usar no pedido", type:"Emphasized", visible:"{= ${disp} >= ${/painel/qtd} }", press:function(e){
+      var c = e.getSource().getBindingContext().getProperty("c");
+      model.setProperty("/ov/centro", c); model.setProperty("/ov/material", model.getProperty("/painel/material"));
+      model.setProperty("/ov/qtd", model.getProperty("/painel/qtd")); model.setProperty("/ov/aceitaPendente", false); atualizarOV();
+      MessageToast.show("Centro " + nomeCentro(c) + " levado para a ordem de venda"); ovTabs.setSelectedKey("it"); irPara(pOV); } })
+  ]})}
+});
+function executarPainel(){
+  var m = (model.getProperty("/painel/material") || "").trim(), q = model.getProperty("/painel/qtd"), so = model.getProperty("/painel/soComEstoque");
+  if (!mat(m)) { model.setProperty("/painel/linhas", []); model.setProperty("/painel/titulo", "Estoque por filial (0)");
+    painelTable.setNoDataText("Material " + m + " não encontrado. Use 100245, 100310 ou 200118."); return; }
+  var max = Math.max.apply(null, CENTROS.map(function(x){ return atp(m, x.c); })) || 1;
+  var linhas = CENTROS.map(function(x){ var l = livre(m, x.c), cp = compromet(m, x.c), d = atp(m, x.c);
+    return { c:x.c, cidade:x.cidade, uf:x.uf, livre:l, comp:cp, disp:d, pct:Math.round(d / max * 100),
+      sub:"Centro " + x.c + (x.c === "1300" ? " · sua filial" : ""),
+      sit: d >= q ? "Disponível" : d > 0 ? "Parcial" : l > 0 ? "Comprometido" : "Sem estoque",
+      st: d >= q ? "Success" : (d > 0 || l > 0) ? "Warning" : "Error" }; })
+    .sort(function(a, b){ return b.disp - a.disp || b.livre - a.livre; });
+  if (linhas[0].disp >= q) { linhas[0].melhor = true; }
+  if (so) { linhas = linhas.filter(function(x){ return x.disp > 0; }); }
+  model.setProperty("/painel/linhas", linhas);
+  model.setProperty("/painel/titulo", "Estoque por filial (" + linhas.length + ")");
+  var h = new Date(Date.now() - 4 * 60000);
+  model.setProperty("/painel/hora", "Atualizado às " + h.toLocaleTimeString("pt-BR", { hour:"2-digit", minute:"2-digit" }) + " · SAP → Alteryx → PostgreSQL");
+}
+pPainel = new Page({ title:"Painel de estoque por filial", content:[ new VBox({ items:[
+  dica("Aplicação web que eu construí (Python + Flask). Disponível = utilização livre − reservas − ordens de venda abertas, a mesma lógica da verificação de disponibilidade do SAP."),
+  new OverflowToolbar({ content:[
+    new Label({ text:"Material" }),
+    new SearchField({ value:"{/painel/material}", width:"12rem", search:function(){ executarPainel(); } }),
+    new Label({ text:"Quantidade" }),
+    new StepInput({ value:"{/painel/qtd}", min:1, max:99, width:"8rem", change:function(){ executarPainel(); } }),
+    new ToolbarSpacer(),
+    new Text({ text:"{/painel/hora}" }).addStyleClass("gaNote")
+  ]}),
+  painelTable,
+  new Text({ text:"O painel tem alguns minutos de atraso em relação ao SAP: ele serve para encontrar a filial. A confirmação final é a verificação de disponibilidade na ordem de venda." }).addStyleClass("gaNote sapUiSmallMarginTop")
+]}) ]}).addStyleClass("sapUiResponsiveContentPadding");
+
+/* =====================================================================
+   Verificação de disponibilidade (ATP)
+   ===================================================================== */
+var atpMsg = new MessageStrip({ type:"Warning", showIcon:true });
+var atpDlg = new Dialog({ title:"Controle de disponibilidade", contentWidth:"46rem", resizable:true, draggable:true, stretch:sap.ui.Device.system.phone,
+  content:[ new VBox({ items:[
+    new ObjectHeader({ title:"Item 10 · {/ov/material} {/ov/materialTxt}", condensed:true, number:"{/ov/qtd}", numberUnit:"UN solicitadas",
+      attributes:[ new ObjectAttribute({ text:"Centro {/ov/centroTxt} · data desejada {/atp/data}" }) ] }),
+    atpMsg,
+    new Table({ headerToolbar:new Toolbar({ content:[ new Title({ text:"Divisões de remessa", level:"H3" }) ] }),
+      columns:[ new Column({ header:new Label({ text:"Data de remessa" }) }), new Column({ header:new Label({ text:"Qtd. solicitada" }), hAlign:"End" }),
+                new Column({ header:new Label({ text:"Qtd. confirmada" }), hAlign:"End" }) ],
+      items:{ path:"/atp/linhas", template:new ColumnListItem({ cells:[ new Text({ text:"{data}" }), new ObjectNumber({ number:"{sol}", unit:"UN" }),
+        new ObjectNumber({ number:"{conf}", unit:"UN", state:"{= ${conf} >= ${sol} ? 'Success' : 'Error' }" }) ]}) } }),
+    new Table({ headerToolbar:new Toolbar({ content:[ new Title({ text:"Outros centros com disponibilidade", level:"H3" }) ] }),
+      noDataText:"Nenhum outro centro tem a quantidade solicitada.",
+      columns:[ new Column({ header:new Label({ text:"Centro" }) }), new Column({ header:new Label({ text:"Disponível" }), hAlign:"End" }),
+                new Column({ header:new Label({ text:"Ação" }), hAlign:"End", minScreenWidth:"30rem", demandPopin:true, popinDisplay:"WithoutHeader" }) ],
+      items:{ path:"/atp/outros", template:new ColumnListItem({ cells:[ new ObjectIdentifier({ title:"{nome}", text:"Local de expedição {lexp}" }),
+        new ObjectNumber({ number:"{disp}", unit:"UN", state:"Success" }),
+        new Button({ text:"Assumir centro", press:function(e){ var c = e.getSource().getBindingContext().getProperty("c");
+          model.setProperty("/ov/centro", c); model.setProperty("/ov/aceitaPendente", false); atualizarOV(); atpDlg.close();
+          MessageToast.show("Centro fornecedor alterado para " + nomeCentro(c) + ": quantidade confirmada"); } }) ]}) } }).addStyleClass("sapUiSmallMarginTop")
+  ]}).addStyleClass("sapUiSmallMargin") ],
+  buttons:[
+    new Button({ text:"Proposta de remessa", press:function(){ MessageBox.information("Centro " + model.getProperty("/ov/centroTxt") + ": não há entradas planejadas (pedidos de compra, transferências ou ordens de produção) para o material " + model.getProperty("/ov/material") + ". Não é possível propor uma data. Use outro centro."); } }),
+    new Button({ text:"Continuar sem confirmar", press:function(){ model.setProperty("/ov/aceitaPendente", true); atpDlg.close();
+      MessageToast.show("Item mantido com quantidade confirmada 0 (pendente)"); } }),
+    new Button({ text:"Cancelar", press:function(){ atpDlg.close(); } })
+  ]
+});
+function abrirATP(){
+  var m = model.getProperty("/ov/material"), c = model.getProperty("/ov/centro"), q = model.getProperty("/ov/qtd"), d = atp(m, c);
+  model.setProperty("/atp/data", dataDesejada());
+  model.setProperty("/atp/linhas", [ { data:dataDesejada(), sol:q, conf:Math.min(d, q) } ]);
+  model.setProperty("/atp/outros", CENTROS.filter(function(x){ return x.c !== c && atp(m, x.c) >= q; })
+    .map(function(x){ return { c:x.c, nome:nomeCentro(x.c) + " / " + x.uf, lexp:x.lexp, disp:atp(m, x.c) }; })
+    .sort(function(a, b){ return b.disp - a.disp; }));
+  atpMsg.setText(d > 0 ? "Disponibilidade parcial: " + d + " de " + q + " UN podem ser confirmadas no centro " + c + "." :
+    "Nenhuma quantidade pode ser confirmada no centro " + nomeCentro(c) + " até " + dataDesejada() + ".");
+  atpDlg.open();
+}
+
+/* =====================================================================
+   Criar ordem de venda (VA01)
+   ===================================================================== */
+var ovDisp = new ObjectStatus({}), ovTabs;
+function atualizarOV(){
+  var m = model.getProperty("/ov/material"), c = model.getProperty("/ov/centro"), q = model.getProperty("/ov/qtd");
+  var mm = mat(m), d = atp(m, c);
+  model.setProperty("/ov/materialTxt", mm ? mm.d : "");
+  model.setProperty("/ov/valor", brl(mm ? mm.preco * q : 0));
+  model.setProperty("/ov/preco", mm ? brl(mm.preco) : "");
+  model.setProperty("/ov/valorCab", "R$ " + model.getProperty("/ov/valor"));
+  model.setProperty("/ov/centroTxt", nomeCentro(c));
+  model.setProperty("/ov/lexp", centro(c) ? centro(c).lexp : "");
+  model.setProperty("/ov/confirmada", Math.min(d, q));
+  ovDisp.setText(mm ? "Confirmada " + Math.min(d, q) + " de " + q + " UN" : "Material inválido");
+  ovDisp.setState(mm && d >= q ? "Success" : "Error");
+  ovDisp.setIcon(mm && d >= q ? "sap-icon://accept" : "sap-icon://error");
+}
+function itemAlterado(){ model.setProperty("/ov/aceitaPendente", false); atualizarOV();
+  var m = model.getProperty("/ov/material"); if (mat(m) && atp(m, model.getProperty("/ov/centro")) < model.getProperty("/ov/qtd")) { abrirATP(); } }
+pOV = new Page({ title:"Criar ordem de venda (VA01)", content:[ new VBox({ items:[
+  dica("O centro fornecedor vem do painel. Troque o centro do item para 1300 (Salvador) e veja a verificação de disponibilidade, com a lista de outros centros."),
+  ovTabs = new IconTabBar({ expandable:false, items:[
+    new IconTabFilter({ text:"Visão geral", key:"ov", content:[
+      new HBox({ renderType:"Bare", items:[
+        new SimpleForm({ editable:true, layout:"ResponsiveGridLayout", labelSpanXL:5, labelSpanL:5, labelSpanM:5, labelSpanS:12, columnsXL:1, columnsL:1, columnsM:1, title:"Organização", content:[
+          new Label({ text:"Tipo de ordem" }), new Input({ value:"OR · Ordem normal", editable:false }),
+          new Label({ text:"Organização de vendas" }), new Input({ value:"1000 · Vendas Brasil", editable:false }),
+          new Label({ text:"Canal de distribuição" }), new Input({ value:"10 · Venda direta", editable:false }),
+          new Label({ text:"Setor de atividade" }), new Input({ value:"00 · Geral", editable:false })
+        ]}),
+        new SimpleForm({ editable:true, layout:"ResponsiveGridLayout", labelSpanXL:5, labelSpanL:5, labelSpanM:5, labelSpanS:12, columnsXL:1, columnsL:1, columnsM:1, title:"Parceiros e datas", content:[
+          new Label({ text:"Emissor da ordem (AG)", required:true }), new Input({ value:"{/ov/emissor} · {/ov/emissorTxt}", editable:false }),
+          new Label({ text:"Recebedor da mercadoria (WE)" }), new Input({ value:"{/ov/recebedor}", editable:false }),
+          new Label({ text:"Pedido do cliente" }), new Input({ value:"{/ov/pedidoCliente}" }),
+          new Label({ text:"Data de remessa desejada" }), new DatePicker({ value:"{/ov/data}", valueFormat:"yyyy-MM-dd", displayFormat:"dd.MM.yyyy" })
+        ]})
+      ]}).addStyleClass("gaForms")
+    ]}),
+    new IconTabFilter({ text:"Itens", key:"it", count:"1", content:[
+      new Table({ columns:[
+        new Column({ header:new Label({ text:"Item" }), width:"4rem" }),
+        new Column({ header:new Label({ text:"Material" }) }),
+        new Column({ header:new Label({ text:"Quantidade" }), width:"9rem" }),
+        new Column({ header:new Label({ text:"Centro fornecedor" }), minScreenWidth:"Tablet", demandPopin:true }),
+        new Column({ header:new Label({ text:"Disponibilidade" }), minScreenWidth:"Tablet", demandPopin:true }),
+        new Column({ header:new Label({ text:"Valor líquido" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true })
+      ], items:[ new ColumnListItem({ cells:[
+        new Text({ text:"10" }),
+        new Input({ value:"{/ov/material}", description:"{/ov/materialTxt}", showValueHelp:true,
+          valueHelpRequest:function(){ vhMaterial("/ov/material", itemAlterado); }, change:itemAlterado }),
+        new StepInput({ value:"{/ov/qtd}", min:1, max:99, change:itemAlterado }),
+        new Select({ selectedKey:"{/ov/centro}", width:"100%", change:itemAlterado,
+          items:{ path:"/centros", template:new Item({ key:"{c}", text:"{c} · {cidade}" }) } }),
+        new HBox({ alignItems:"Center", items:[ ovDisp, new Button({ icon:"sap-icon://inventory", type:"Transparent", tooltip:"Controle de disponibilidade", press:abrirATP }) ] }),
+        new ObjectNumber({ number:"{/ov/valor}", unit:"BRL" })
+      ]}) ]})
+    ]})
+  ]})
+]}) ],
+  footer: new OverflowToolbar({ content:[ new ToolbarSpacer(),
+    new Button({ text:"Gravar", type:"Emphasized", press:gravarOV }),
+    new Button({ text:"Cancelar", press:function(){ voltar(); } }) ]})
+}).addStyleClass("sapUiResponsiveContentPadding");
+function gravarOV(){
+  atualizarOV();
+  var m = model.getProperty("/ov/material"), c = model.getProperty("/ov/centro"), q = model.getProperty("/ov/qtd");
+  if (!mat(m)) { MessageBox.error("O material " + m + " não existe."); return; }
+  var conf = Math.min(atp(m, c), q);
+  if (conf < q && !model.getProperty("/ov/aceitaPendente")) { ovTabs.setSelectedKey("it"); abrirATP(); return; }
+  var num = "00012" + String(34000 + Math.floor(Math.random() * 900));
+  model.setProperty("/ov/numero", num);
+  model.setProperty("/ov/confirmada", conf);
+  ESTOQUE[m][c][5] += conf;                       /* a ordem gera necessidade (comprometido), não baixa estoque */
+  model.setProperty("/doc/fluxo", [ { tipo:"Ordem de venda", tc:"VA01", num:num, data:hoje(), st:conf === q ? "Em aberto" : "Pendente de disponibilidade",
+    est:conf === q ? "Information" : "Warning", icon:"sap-icon://sales-order" } ]);
+  model.setProperty("/doc/etapa", conf === q ? 1 : 0);
+  model.setProperty("/doc/fiscal", []);
+  MessageToast.show("Ordem de venda " + num + " gravada");
+  irPara(pExib);
+}
+
+/* =====================================================================
+   Exibir ordem e fluxo de documentos (VA03 / VL01N / VL02N / VF01 / NF-e)
+   ===================================================================== */
+function adicionar(doc){ var f = model.getProperty("/doc/fluxo").slice(); f.push(doc); model.setProperty("/doc/fluxo", f); }
+function marcar(i, st, est){ model.setProperty("/doc/fluxo/" + i + "/st", st); model.setProperty("/doc/fluxo/" + i + "/est", est); }
+function criarRemessa(){
+  adicionar({ tipo:"Remessa", tc:"VL01N", num:"0080" + String(12000 + Math.floor(Math.random()*900)).padStart(6, "0"), data:hoje(),
+    st:"Picking concluído", est:"Information", icon:"sap-icon://shipping-status",
+    det:"Local de expedição " + model.getProperty("/ov/lexp") + " · centro " + model.getProperty("/ov/centroTxt") });
+  marcar(0, "Em processamento", "Information");
+  model.setProperty("/doc/etapa", 2); MessageToast.show("Remessa criada a partir do centro " + model.getProperty("/ov/centroTxt"));
+}
+function saidaMercadoria(){
+  var m = model.getProperty("/ov/material"), c = model.getProperty("/ov/centro"), q = model.getProperty("/ov/confirmada"), e = ESTOQUE[m][c];
+  var t = Math.min(q, e[1]); e[1] -= t; e[0] -= (q - t); e[5] = Math.max(0, e[5] - q);   /* baixa do estoque e da necessidade */
+  adicionar({ tipo:"Saída de mercadorias", tc:"VL02N · mov. 601", num:"49000" + String(12000 + Math.floor(Math.random()*900)), data:hoje(),
+    st:"Concluído", est:"Success", icon:"sap-icon://outbox", det:"Baixa de " + q + " UN do centro " + c + ", depósito 0002 (Expedição)" });
+  marcar(1, "Saída registrada", "Success");
+  model.setProperty("/doc/etapa", 3); MessageToast.show("Saída de mercadorias registrada (tipo de movimento 601)");
+}
+function faturar(){
+  var mm = mat(model.getProperty("/ov/material")), q = model.getProperty("/ov/confirmada"), v = mm.preco * q;
+  var nf = String(12000 + Math.floor(Math.random()*900));
+  /* chave de acesso fictícia: UF 42 (SC), AAMM, CNPJ inválido de propósito, modelo 55, série 001 */
+  var d = new Date(), aamm = String(d.getFullYear()).slice(2) + String(d.getMonth() + 1).padStart(2, "0");
+  var chave = "42" + aamm + "11111111000111" + "55" + "001" + nf.padStart(9, "0") + "1" + String(Math.floor(Math.random()*1e8)).padStart(8, "0") + "0";
+  adicionar({ tipo:"Fatura", tc:"VF01", num:"0090" + nf.padStart(6, "0"), data:hoje(), st:"Contabilizada", est:"Success", icon:"sap-icon://monitor-payments",
+    det:"Valor líquido R$ " + brl(v) + " · documento contábil gerado" });
+  adicionar({ tipo:"NF-e", tc:"Monitor NF-e", num:nf.padStart(9, "0").replace(/(\d{3})(\d{3})(\d{3})/, "$1.$2.$3") + " · série 1", data:hoje(), st:"Autorizada", est:"Success", icon:"sap-icon://document-text",
+    det:"Emitida pela filial SC (centro 1100) para destinatário na BA" });
+  marcar(0, "Concluído", "Success");
+  var icms = v * 0.07, difal = v * (0.205 - 0.07);
+  model.setProperty("/doc/fiscal", [
+    { item:"CFOP", valor:"6.108", obs:"Venda interestadual de mercadoria a não contribuinte do ICMS" },
+    { item:"NCM", valor:mm.ncm, obs:"Classificação fiscal do material" },
+    { item:"ICMS interestadual (SC → BA)", valor:"7% · R$ " + brl(icms), obs:"Origem no Sul/Sudeste para o Nordeste: alíquota de 7%" },
+    { item:"DIFAL (destinatário não contribuinte)", valor:"13,5% · R$ " + brl(difal), obs:"Alíquota interna da BA (20,5%) − 7%, recolhido pelo remetente para a BA (cálculo simplificado, base única)" },
+    { item:"CBS (ano de teste 2026)", valor:"0,9% · R$ " + brl(v * 0.009), obs:"Reforma tributária: destaque na NF-e no ano de teste" },
+    { item:"IBS (ano de teste 2026)", valor:"0,1% · R$ " + brl(v * 0.001), obs:"Reforma tributária: destaque na NF-e no ano de teste" }
+  ]);
+  model.setProperty("/doc/chave", chave.replace(/(\d{4})/g, "$1 ").trim());
+  model.setProperty("/doc/etapa", 4); MessageToast.show("Fatura contabilizada e NF-e autorizada");
+}
+var fiscalPanel = new Panel({ headerText:"Dados fiscais da NF-e (ilustrativos)", visible:"{= ${/doc/etapa} >= 4 }", content:[ new VBox({ items:[
+  new Label({ text:"Chave de acesso (fictícia)" }), new Text({ text:"{/doc/chave}" }).addStyleClass("gaMono sapUiSmallMarginBottom"),
+  new Table({ columns:[ new Column({ header:new Label({ text:"Campo" }) }), new Column({ header:new Label({ text:"Valor" }), hAlign:"End" }),
+      new Column({ header:new Label({ text:"Regra" }), minScreenWidth:"Tablet", demandPopin:true }) ],
+    items:{ path:"/doc/fiscal", template:new ColumnListItem({ cells:[ new Text({ text:"{item}" }), new ObjectNumber({ number:"{valor}" }), new Text({ text:"{obs}" }) ]}) } }),
+  new Text({ text:"Valores ilustrativos. Na prática dependem do NCM, do regime tributário, do cadastro do cliente (contribuinte ou não) e de benefícios fiscais." }).addStyleClass("gaNote sapUiSmallMarginTop")
+]}) ]}).addStyleClass("sapUiMediumMarginTop");
+pExib = new Page({ title:"Exibir ordem de venda (VA03)", content:[
+  new ObjectHeader({ responsive:true, title:"Ordem de venda {/ov/numero}", number:"{/ov/valorCab}", numberUnit:"",
+    attributes:[
+      new ObjectAttribute({ title:"Emissor da ordem", text:"{/ov/emissor} · {/ov/emissorTxt}" }),
+      new ObjectAttribute({ title:"Recebedor da mercadoria", text:"{/ov/recebedor}" }),
+      new ObjectAttribute({ title:"Item 10", text:"{/ov/qtd} UN · {/ov/material} {/ov/materialTxt}" }),
+      new ObjectAttribute({ title:"Centro fornecedor", text:"{/ov/centroTxt} · local de expedição {/ov/lexp}" }) ],
+    statuses:[ new ObjectStatus({ text:"{/doc/fluxo/0/st}", state:"{/doc/fluxo/0/est}" }),
+               new ObjectStatus({ text:"{= ${/ov/confirmada} >= ${/ov/qtd} ? 'Disponibilidade confirmada' : 'Quantidade confirmada: ' + ${/ov/confirmada} + ' UN' }",
+                 state:"{= ${/ov/confirmada} >= ${/ov/qtd} ? 'Success' : 'Warning' }", icon:"{= ${/ov/confirmada} >= ${/ov/qtd} ? 'sap-icon://accept' : 'sap-icon://alert' }" }) ] }),
+  new VBox({ items:[
+    new MessageStrip({ type:"Warning", showIcon:true, visible:"{= ${/doc/etapa} === 0 }",
+      text:"O item está pendente (quantidade confirmada 0). A remessa só pode ser criada para quantidade confirmada. Volte à ordem e assuma um centro com disponibilidade." }),
+    new Table({ headerToolbar:new OverflowToolbar({ content:[ new Title({ text:"Fluxo de documentos", level:"H2" }), new ToolbarSpacer(),
+        new Button({ text:"Criar remessa", type:"Emphasized", visible:"{= ${/doc/etapa} === 1 }", press:criarRemessa }),
+        new Button({ text:"Registrar saída de mercadorias", type:"Emphasized", visible:"{= ${/doc/etapa} === 2 }", press:saidaMercadoria }),
+        new Button({ text:"Criar faturamento e NF-e", type:"Emphasized", visible:"{= ${/doc/etapa} === 3 }", press:faturar }),
+        new Button({ text:"Corrigir a ordem", visible:"{= ${/doc/etapa} === 0 }", press:function(){ model.setProperty("/ov/aceitaPendente", false); irPara(pOV); ovTabs.setSelectedKey("it"); } })
+      ]}),
+      columns:[ new Column({ header:new Label({ text:"Documento" }) }), new Column({ header:new Label({ text:"Número" }) }),
+        new Column({ header:new Label({ text:"Data" }), minScreenWidth:"Tablet", demandPopin:true }),
+        new Column({ header:new Label({ text:"Detalhe" }), minScreenWidth:"Desktop", demandPopin:true }),
+        new Column({ header:new Label({ text:"Status" }), hAlign:"End" }) ],
+      items:{ path:"/doc/fluxo", template:new ColumnListItem({ cells:[
+        new HBox({ alignItems:"Center", items:[ new Icon({ src:"{icon}", size:"1.25rem" }).addStyleClass("sapUiSmallMarginEnd"), new ObjectIdentifier({ title:"{tipo}", text:"{tc}" }) ] }),
+        new Text({ text:"{num}" }), new Text({ text:"{data}" }), new Text({ text:"{det}" }),
+        new ObjectStatus({ text:"{st}", state:"{est}", inverted:true }) ]}) } }),
+    fiscalPanel,
+    new Table({ headerToolbar:new Toolbar({ content:[ new Title({ text:"Itens (1)", level:"H2" }) ] }), columns:[
+        new Column({ header:new Label({ text:"Item" }), width:"4rem" }),
+        new Column({ header:new Label({ text:"Material" }) }),
+        new Column({ header:new Label({ text:"Qtd. ordem" }), hAlign:"End" }),
+        new Column({ header:new Label({ text:"Qtd. confirmada" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true }),
+        new Column({ header:new Label({ text:"Centro" }), minScreenWidth:"Tablet", demandPopin:true }),
+        new Column({ header:new Label({ text:"Preço unitário" }), hAlign:"End", minScreenWidth:"Tablet", demandPopin:true }),
+        new Column({ header:new Label({ text:"Valor líquido" }), hAlign:"End" })
+      ], items:[ new ColumnListItem({ cells:[
+        new Text({ text:"10" }), new ObjectIdentifier({ title:"{/ov/material}", text:"{/ov/materialTxt}" }),
+        new ObjectNumber({ number:"{/ov/qtd}", unit:"UN" }),
+        new ObjectNumber({ number:"{/ov/confirmada}", unit:"UN", state:"{= ${/ov/confirmada} >= ${/ov/qtd} ? 'Success' : 'Error' }" }),
+        new Text({ text:"{/ov/centroTxt}" }),
+        new ObjectNumber({ number:"{/ov/preco}", unit:"BRL" }), new ObjectNumber({ number:"{/ov/valor}", unit:"BRL", emphasized:true })
+      ]}) ] }).addStyleClass("sapUiMediumMarginTop"),
+    new HBox({ wrap:"Wrap", items:[
+      new Button({ text:"Como funciona por trás", icon:"sap-icon://database", press:function(){ irPara(pBast); } }).addStyleClass("sapUiSmallMarginEnd sapUiMediumMarginTop"),
+      new Button({ text:"Página inicial", icon:"sap-icon://home", press:function(){ irPara(pLaunch); } }).addStyleClass("sapUiMediumMarginTop")
+    ]})
+  ]})
+]}).addStyleClass("sapUiResponsiveContentPadding");
+
+/* =====================================================================
+   Como funciona
+   ===================================================================== */
+function etapa(k, titulo, tabelas, desc){
+  return new Panel({ headerText:k, content:[ new VBox({ items:[
+    new Title({ text:titulo, level:"H3" }),
+    new Text({ text:tabelas }).addStyleClass("gaMono sapUiTinyMarginTop"),
+    new Text({ text:desc }).addStyleClass("sapUiSmallMarginTop") ]}) ]});
+}
+function linhaTc(tc, o){ return new StandardListItem({ title:tc, description:o, icon:"sap-icon://process", wrapping:true }); }
+pBast = new Page({ title:"Como funciona: arquitetura dos dados", content:[ new VBox({ items:[
+  aviso("O que eu construí para o painel funcionar, do SAP até o consultor, e onde cada tela da demonstração se encaixa no processo."),
+  new HBox({ renderType:"Bare", items:[
+    etapa("1 · Origem", "SAP ERP", "MARD · MARA · MAKT · T001W · VBBE · RESB".replace(/ · /g, " · "), "Estoque por centro e depósito, cadastro do material e das filiais, necessidades de vendas e reservas."),
+    etapa("2 · Tratamento", "Alteryx", "joins · agregações · regras de ATP", "Extração das tabelas, cálculo do disponível (livre − reservas − ordens abertas) e consolidação por filial."),
+    etapa("3 · Armazenamento", "PostgreSQL", "estoque_filial", "Carga recorrente, em quase tempo real, com data e hora da última atualização."),
+    etapa("4 · Entrega", "Python + Flask", "painel web", "Busca por material, ordenada pela filial com mais disponibilidade.")
+  ]}).addStyleClass("gaFlow"),
+  new HBox({ renderType:"Bare", items:[
+    new Panel({ headerText:"Processo de vendas na demonstração", content:[ new List({ items:[
+      linhaTc("MMBE", "Visão de estoque por centro e depósito"),
+      linhaTc("VA01", "Ordem de venda com centro fornecedor por item e verificação de disponibilidade (ATP)"),
+      linhaTc("VL01N / VL02N", "Remessa pelo local de expedição do centro e saída de mercadorias (movimento 601)"),
+      linhaTc("VF01", "Faturamento e documento contábil"),
+      linhaTc("NF-e", "Emitida pela filial que expede, com ICMS interestadual, DIFAL e CBS/IBS (2026)") ]}) ]}),
+    new Panel({ headerText:"Meu papel e resultado", content:[ new List({ items:[
+      new StandardListItem({ wrapping:true, title:"Requisitos com o time comercial e documentação funcional e técnica", icon:"sap-icon://group" }),
+      new StandardListItem({ wrapping:true, title:"Mapeamento das tabelas do SAP e regras de disponibilidade", icon:"sap-icon://database" }),
+      new StandardListItem({ wrapping:true, title:"Pipeline no Alteryx, carga no PostgreSQL e app Flask", icon:"sap-icon://developer-settings" }),
+      new StandardListItem({ wrapping:true, title:"Consultor encontra a filial na hora e fatura dela direto para o cliente", icon:"sap-icon://shipping-status" }),
+      new StandardListItem({ wrapping:true, title:"Sem ligações entre filiais: respostas mais rápidas ajudaram as vendas", icon:"sap-icon://trend-up" }) ]}) ]})
+  ]}).addStyleClass("gaFlow sapUiMediumMarginTop"),
+  new HBox({ wrap:"Wrap", items:[
+    new Button({ text:"Recomeçar a demonstração", icon:"sap-icon://refresh", press:function(){ location.hash = ""; location.reload(); } }).addStyleClass("sapUiSmallMarginEnd sapUiMediumMarginTop"),
+    new Button({ text:"Voltar ao portfólio", type:"Emphasized", icon:"sap-icon://nav-back", press:function(){ location.href = "index.html#casos"; } }).addStyleClass("sapUiMediumMarginTop")
+  ]})
+]}) ]}).addStyleClass("sapUiResponsiveContentPadding");
+
+/* =====================================================================
+   Montagem
+   ===================================================================== */
+[pLaunch, pMMBE, pPainel, pOV, pExib, pBast].forEach(function(p){ nav.addPage(p); });
+nav.setModel(model);
+atpDlg.setModel(model);
+shell.placeAt("shell");
+nav.placeAt("app");
+atualizarOV();
+
+var mapa = { "#estoque":function(){ irPara(pMMBE); executarMMBE(); }, "#painel":function(){ irPara(pPainel); executarPainel(); },
+             "#ordem":function(){ irPara(pOV); }, "#como":function(){ irPara(pBast); } };
+if (mapa[location.hash]) { mapa[location.hash](); }
+window.__demo = { irPara:irPara, paginas:{ pLaunch:pLaunch, pMMBE:pMMBE, pPainel:pPainel, pOV:pOV, pExib:pExib, pBast:pBast },
+  ovTabs:function(){ return ovTabs; }, executarMMBE:executarMMBE, executarPainel:executarPainel, gravarOV:gravarOV,
+  abrirATP:abrirATP, criarRemessa:criarRemessa, saidaMercadoria:saidaMercadoria, faturar:faturar, atualizarOV:atualizarOV, model:model };
+});
+});
+</script>
+</body>
+</html>
